@@ -1,0 +1,114 @@
+-- Mobile Fling Hub для Roblox (скрипт для телефона)
+-- Работает и на мобильных, и на ПК!
+
+local FlingPower = 1000
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local UserInputService = game:GetService("UserInputService")
+
+-- Создание GUI
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "MobileFlingHub"
+ScreenGui.Parent = game.CoreGui or LocalPlayer:WaitForChild("PlayerGui")
+
+local Frame = Instance.new("Frame")
+Frame.Size = UDim2.new(0, 200, 0, 90)
+Frame.Position = UDim2.new(0, 20, 0, 70)
+Frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+Frame.BackgroundTransparency = 0.2
+Frame.BorderSizePixel = 0
+Frame.Parent = ScreenGui
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 30)
+Title.BackgroundTransparency = 1
+Title.Text = "FLING HUB"
+Title.TextColor3 = Color3.fromRGB(0,255,127)
+Title.TextSize = 24
+Title.Font = Enum.Font.GothamBold
+Title.Parent = Frame
+
+local Toggle = Instance.new("TextButton")
+Toggle.Size = UDim2.new(0.8, 0, 0, 35)
+Toggle.Position = UDim2.new(0.1, 0, 0, 40)
+Toggle.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+Toggle.TextColor3 = Color3.fromRGB(255,255,255)
+Toggle.TextSize = 22
+Toggle.Font = Enum.Font.GothamSemibold
+Toggle.Text = "FLING: OFF"
+Toggle.Parent = Frame
+
+-- Флинг функция
+local flingEnabled = false
+local conn
+local function fling(targetPart, myRoot)
+    if targetPart and targetPart:IsA("BasePart") and myRoot then
+        local bv = Instance.new("BodyVelocity")
+        bv.Velocity = (targetPart.Position - myRoot.Position).Unit * FlingPower + Vector3.new(0, FlingPower, 0)
+        bv.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+        bv.Parent = targetPart
+        game:GetService("Debris"):AddItem(bv, 0.2)
+    end
+end
+
+-- Переключатель
+local function toggleFling()
+    flingEnabled = not flingEnabled
+    Toggle.Text = flingEnabled and "FLING: ON" or "FLING: OFF"
+    Toggle.BackgroundColor3 = flingEnabled and Color3.fromRGB(0,255,127) or Color3.fromRGB(60,60,60)
+    if flingEnabled then
+        local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+        local hrp = char:WaitForChild("HumanoidRootPart")
+        conn = hrp.Touched:Connect(function(hit)
+            local otherChar = hit.Parent
+            if otherChar and Players:GetPlayerFromCharacter(otherChar) and otherChar ~= char then
+                local targetRoot = otherChar:FindFirstChild("HumanoidRootPart")
+                if targetRoot then
+                    fling(targetRoot, hrp)
+                end
+            end
+        end)
+    else
+        if conn then
+            conn:Disconnect()
+        end
+    end
+end
+
+Toggle.MouseButton1Click:Connect(toggleFling)
+
+-- Перетаскивание меню по экрану (touch & mouse)
+local dragging
+local dragInput, dragStart, startPos
+
+Frame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = Frame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+Frame.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        local delta = input.Position - dragStart
+        Frame.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
+end)
